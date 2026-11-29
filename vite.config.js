@@ -36,7 +36,7 @@ export default defineConfig({
                 ]
             },
             workbox: {
-                navigateFallbackDenylist: [/^\/sitemap\.xml$/, /^\/robots\.txt$/, /\.xml$/, /\.txt$/],
+                navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/, /^\/robots\.txt$/, /\.xml$/, /\.txt$/],
                 // Cache all static assets
                 globPatterns: ['**/*.{js,css,html,ico,png,jpg,webp,svg,json}'],
                 // Cache API responses and external resources

@@ -46,8 +46,11 @@ export async function onRequest(context) {
     const url = new URL(request.url);
     const pathname = url.pathname;
 
-    // Skip static assets
-    if (pathname.match(/\.(png|jpg|jpeg|gif|svg|webp|ico|xml|txt|json|js|css|woff2?|webmanifest)$/i)) {
+    // Skip API endpoints and static assets
+    if (
+        pathname.startsWith('/api/') ||
+        pathname.match(/\.(png|jpg|jpeg|gif|svg|webp|ico|xml|txt|json|js|css|woff2?|webmanifest)$/i)
+    ) {
         return context.next();
     }
 

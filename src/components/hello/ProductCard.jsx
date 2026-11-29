@@ -4,14 +4,16 @@ import { useHelloLang } from '../../contexts/HelloLangContext';
 
 const ProductCard = ({ item, onComingSoon }) => {
     const { t } = useHelloLang();
-    const { title, image, price, sale_price, link, isComingSoon } = item;
+    const { title, image, price, sale_price, link, isComingSoon, type } = item;
 
-    // "Free" detection — price OR sale_price set to 0 (mapped to 'Free' in fetchCatalogue)
+    // "Free" detection — explicit Free/0 price, or a freebie with no price set
+    const hasPrice = Boolean(price && price.trim() !== '');
     const isFree =
         price === 'Free' ||
         price === 'free' ||
         sale_price === 'Free' ||
-        sale_price === 'free';
+        sale_price === 'free' ||
+        (type === 'freebie' && !hasPrice && !sale_price);
 
     // Only show sale price row if it exists, is non-empty, and is not 'Free'
     // (when sale_price is Free the whole item is free — handled above)
@@ -21,6 +23,8 @@ const ProductCard = ({ item, onComingSoon }) => {
         sale_price !== 'Free' &&
         sale_price !== 'free' &&
         !isFree;
+
+    const showPriceRow = isComingSoon || isFree || hasSalePrice || hasPrice;
 
     const handleAction = () => {
         if (isComingSoon) {
@@ -96,25 +100,29 @@ const ProductCard = ({ item, onComingSoon }) => {
                     {title}
                 </p>
 
-                {/* Price area */}
-                <div className="mb-3 mt-auto">
-                    {isComingSoon ? (
-                        <span className="text-[11px] text-slate-400 uppercase tracking-wider">
-                            {t('comingSoon')}
-                        </span>
-                    ) : isFree ? (
-                        <span className="text-sm font-bold text-[#880000]">
-                            {t('free')}
-                        </span>
-                    ) : hasSalePrice ? (
-                        <div className="flex items-baseline gap-1.5 flex-wrap">
-                            <span className="text-[11px] text-slate-400 line-through">{price}</span>
-                            <span className="text-sm font-bold text-[#880000]">{sale_price}</span>
-                        </div>
-                    ) : (
-                        <span className="text-sm font-bold text-slate-900">{price}</span>
-                    )}
-                </div>
+                {/* Price area (hidden when a shop item has no price set) */}
+                {showPriceRow ? (
+                    <div className="mb-3 mt-auto">
+                        {isComingSoon ? (
+                            <span className="text-[11px] text-slate-400 uppercase tracking-wider">
+                                {t('comingSoon')}
+                            </span>
+                        ) : isFree ? (
+                            <span className="text-sm font-bold text-[#880000]">
+                                {t('free')}
+                            </span>
+                        ) : hasSalePrice ? (
+                            <div className="flex items-baseline gap-1.5 flex-wrap">
+                                <span className="text-[11px] text-slate-400 line-through">{price}</span>
+                                <span className="text-sm font-bold text-[#880000]">{sale_price}</span>
+                            </div>
+                        ) : (
+                            <span className="text-sm font-bold text-slate-900">{price}</span>
+                        )}
+                    </div>
+                ) : (
+                    <div className="mt-auto" />
+                )}
 
                 {/* Action button */}
                 <button

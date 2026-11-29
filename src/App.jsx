@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import LandingPage from './components/LandingPage';
 import ReadingChallenge from './components/ReadingChallenge';
@@ -14,6 +14,8 @@ import HelloLayout from './pages/hello/HelloLayout';
 import HelloPage from './pages/hello/HelloPage';
 import ShopPage from './pages/hello/ShopPage';
 import FreebiesPage from './pages/hello/FreebiesPage';
+
+const ProductCMS = lazy(() => import('./cms/ProductCMS'));
 
 // Wrapper to check if path matches reading challenge pattern
 const ReadingChallengeWrapper = () => {
@@ -67,6 +69,21 @@ function App() {
                 <Route path="/hello/shop" element={<ShopPage />} />
                 <Route path="/hello/freebies" element={<FreebiesPage />} />
             </Route>
+            {/* Digital Product CMS */}
+            <Route
+                path="/cms"
+                element={
+                    <Suspense
+                        fallback={
+                            <div className="min-h-screen bg-stone-50 flex items-center justify-center text-xs uppercase tracking-[0.25em] text-slate-400">
+                                Loading CMS...
+                            </div>
+                        }
+                    >
+                        <ProductCMS />
+                    </Suspense>
+                }
+            />
             {/* Match any path - ReadingChallengeWrapper will check if it's valid */}
             <Route path="/*" element={<ReadingChallengeWrapper />} />
         </Routes>
