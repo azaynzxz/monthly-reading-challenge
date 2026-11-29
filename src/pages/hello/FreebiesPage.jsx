@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import SEO from '../../components/SEO';
 import CatalogueGrid from '../../components/hello/CatalogueGrid';
+import ProductDetailModal from '../../components/hello/ProductDetailModal';
 import ComingSoonModal from '../../components/hello/ComingSoonModal';
 import HelloFooter from '../../components/hello/HelloFooter';
 import LangToggle from '../../components/hello/LangToggle';
@@ -11,12 +12,18 @@ import { useHelloLang } from '../../contexts/HelloLangContext';
 
 const FreebiesPage = () => {
     const navigate = useNavigate();
+    const { slug } = useParams();
     const { t } = useHelloLang();
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [modalOpen, setModalOpen] = useState(false);
     const [isReady, setIsReady] = useState(false);
+
+    const selectedItem = useMemo(() => {
+        if (!slug) return null;
+        return items.find((item) => item.slug === slug || item.product_id === slug) || null;
+    }, [items, slug]);
 
     useEffect(() => {
         const timer = setTimeout(() => setIsReady(true), 50);
@@ -47,9 +54,23 @@ const FreebiesPage = () => {
             style={{ opacity: isReady ? 1 : 0 }}
         >
             <SEO
-                title="Free Resources | Mr. Zayn"
-                description="Free English learning resources — PDF worksheets, vocabulary packs, and more. Completely free for all learners."
-                url="https://myenglish.my.id/hello/freebies"
+                title={selectedItem ? `${selectedItem.title} | Freebies | Mr. Zayn` : 'Free Resources | Mr. Zayn'}
+                description={
+                    selectedItem?.description ||
+                    'Free English learning resources — PDF worksheets, vocabulary packs, and more. Completely free for all learners.'
+                }
+                ogImage={
+                    selectedItem?.image
+                        ? selectedItem.image.startsWith('http')
+                            ? selectedItem.image
+                            : `https://myenglish.my.id${selectedItem.image}`
+                        : undefined
+                }
+                url={
+                    selectedItem
+                        ? `https://myenglish.my.id${selectedItem.share_path}`
+                        : 'https://myenglish.my.id/hello/freebies'
+                }
                 type="website"
             />
 
@@ -127,12 +148,21 @@ const FreebiesPage = () => {
                     <CatalogueGrid
                         items={items}
                         loading={loading}
+                        onSelect={(item) =>
+                            navigate(`/hello/freebies/${encodeURIComponent(item.slug || item.product_id)}`)
+                        }
                         onComingSoon={() => setModalOpen(true)}
                     />
                 )}
             </main>
 
             <HelloFooter />
+
+            <ProductDetailModal
+                item={selectedItem}
+                onClose={() => navigate('/hello/freebies')}
+                onComingSoon={() => setModalOpen(true)}
+            />
 
             <ComingSoonModal isOpen={modalOpen} onClose={() => setModalOpen(false)} />
         </div>

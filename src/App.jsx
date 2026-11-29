@@ -67,7 +67,9 @@ function App() {
             <Route element={<HelloLayout />}>
                 <Route path="/hello" element={<HelloPage />} />
                 <Route path="/hello/shop" element={<ShopPage />} />
+                <Route path="/hello/shop/:slug" element={<ShopPage />} />
                 <Route path="/hello/freebies" element={<FreebiesPage />} />
+                <Route path="/hello/freebies/:slug" element={<FreebiesPage />} />
             </Route>
             {/* Digital Product CMS */}
             <Route

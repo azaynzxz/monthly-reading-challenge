@@ -1,8 +1,8 @@
 import React from 'react';
-import { Sparkles, ExternalLink, Download } from 'lucide-react';
+import { Sparkles, ArrowRight } from 'lucide-react';
 import { useHelloLang } from '../../contexts/HelloLangContext';
 
-const ProductCard = ({ item, onComingSoon }) => {
+const ProductCard = ({ item, onSelect, onComingSoon }) => {
     const { t } = useHelloLang();
     const { title, image, price, sale_price, link, isComingSoon, type } = item;
 
@@ -26,8 +26,10 @@ const ProductCard = ({ item, onComingSoon }) => {
 
     const showPriceRow = isComingSoon || isFree || hasSalePrice || hasPrice;
 
-    const handleAction = () => {
-        if (isComingSoon) {
+    const handleOpen = () => {
+        if (onSelect) {
+            onSelect(item);
+        } else if (isComingSoon) {
             onComingSoon?.();
         } else {
             window.open(link, '_blank', 'noopener,noreferrer');
@@ -40,15 +42,26 @@ const ProductCard = ({ item, onComingSoon }) => {
         buttonLabel = t('notifyMe');
         buttonClass = 'bg-slate-100 text-slate-400 hover:bg-slate-200';
     } else if (isFree) {
-        buttonLabel = t('getFree');          // "Dapatkan Gratis" (ID) / "Get Free" (EN)
+        buttonLabel = t('viewDetails');
         buttonClass = 'bg-[#880000] text-white hover:bg-[#660000]';
     } else {
-        buttonLabel = t('buyNow');
+        buttonLabel = t('viewDetails');
         buttonClass = 'bg-slate-900 text-white hover:bg-[#880000]';
     }
 
     return (
-        <div className="group bg-white border border-slate-200 hover:border-[#880000] hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden">
+        <div
+            role="button"
+            tabIndex={0}
+            onClick={handleOpen}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleOpen();
+                }
+            }}
+            className="group cursor-pointer bg-white border border-slate-200 hover:border-[#880000] hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden text-left"
+        >
             {/* Image — strict 1:1 ratio */}
             <div className="aspect-square w-full overflow-hidden relative bg-stone-100">
                 {image ? (
@@ -125,19 +138,16 @@ const ProductCard = ({ item, onComingSoon }) => {
                 )}
 
                 {/* Action button */}
-                <button
-                    onClick={handleAction}
+                <div
                     className={`w-full flex items-center justify-between px-3 py-2 text-[10px] font-bold uppercase tracking-[0.15em] transition-colors duration-200 ${buttonClass}`}
                 >
                     <span>{buttonLabel}</span>
                     {isComingSoon ? (
                         <Sparkles size={12} />
-                    ) : isFree ? (
-                        <Download size={12} />
                     ) : (
-                        <ExternalLink size={12} />
+                        <ArrowRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
                     )}
-                </button>
+                </div>
             </div>
         </div>
     );

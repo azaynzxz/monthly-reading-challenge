@@ -1,6 +1,8 @@
-// Shared Cloudflare D1 helpers, schema bootstrap, and input validation for digital products.
+// Shared Cloudflare D1 helpers, schema bootstrap/migration, and input validation for digital products.
 
 const MAX_NAME_LEN = 120;
+const MAX_SLUG_LEN = 80;
+const MAX_DESC_LEN = 2000;
 const MAX_PRICE_LEN = 40;
 const MAX_URL_LEN = 1000;
 const MAX_THUMB_DATA_LEN = 750_000; // ~550KB binary, safely under D1's 1MB cell limit
@@ -23,14 +25,46 @@ export function getDb(env) {
     return env?.DB || null;
 }
 
+export function slugify(text) {
+    const base = String(text || '')
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, MAX_SLUG_LEN);
+    return base || 'item';
+}
+
+export async function generateUniqueSlug(db, desiredText, excludeId = null) {
+    const base = slugify(desiredText);
+    let candidate = base;
+    for (let i = 2; i < 50; i++) {
+        const existing = excludeId
+            ? await db
+                  .prepare('SELECT id FROM products WHERE slug = ? AND id != ? LIMIT 1')
+                  .bind(candidate, excludeId)
+                  .first()
+            : await db
+                  .prepare('SELECT id FROM products WHERE slug = ? LIMIT 1')
+                  .bind(candidate)
+                  .first();
+        if (!existing) return candidate;
+        candidate = `${base.slice(0, MAX_SLUG_LEN - 4)}-${i}`;
+    }
+    return `${base.slice(0, MAX_SLUG_LEN - 9)}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
 export async function ensureProductsTable(db) {
     if (initializedDbs.has(db)) return;
     await db
         .prepare(
             `CREATE TABLE IF NOT EXISTS products (
                 id TEXT PRIMARY KEY,
+                slug TEXT NOT NULL DEFAULT '',
                 type TEXT NOT NULL DEFAULT 'shop' CHECK (type IN ('shop', 'freebie')),
                 name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
                 checkout_url TEXT NOT NULL DEFAULT '',
                 thumbnail_url TEXT NOT NULL DEFAULT '',
                 thumbnail_data TEXT,
@@ -42,12 +76,36 @@ export async function ensureProductsTable(db) {
             )`
         )
         .run();
+
+    // Auto-migrate existing tables created before slug & description existed
+    const info = await db.prepare('PRAGMA table_info(products)').all();
+    const cols = new Set((info.results || []).map((c) => c.name));
+    if (!cols.has('slug')) {
+        await db.prepare("ALTER TABLE products ADD COLUMN slug TEXT NOT NULL DEFAULT ''").run();
+    }
+    if (!cols.has('description')) {
+        await db.prepare("ALTER TABLE products ADD COLUMN description TEXT NOT NULL DEFAULT ''").run();
+    }
+
     await db
         .prepare(
             `CREATE INDEX IF NOT EXISTS idx_products_type_order
              ON products(type, sort_order, created_at DESC)`
         )
         .run();
+    await db
+        .prepare('CREATE INDEX IF NOT EXISTS idx_products_slug ON products(slug)')
+        .run();
+
+    // Backfill slugs for any pre-existing rows so they immediately get shareable URLs
+    const missingSlugs = await db
+        .prepare("SELECT id, name FROM products WHERE slug = '' OR slug IS NULL")
+        .all();
+    for (const row of missingSlugs.results || []) {
+        const slug = await generateUniqueSlug(db, row.name, row.id);
+        await db.prepare('UPDATE products SET slug = ? WHERE id = ?').bind(slug, row.id).run();
+    }
+
     initializedDbs.add(db);
 }
 
@@ -87,6 +145,14 @@ export function validateProductInput(body) {
     if (!name) return { error: 'Product name is required' };
     if (name.length > MAX_NAME_LEN) {
         return { error: `Product name must be at most ${MAX_NAME_LEN} characters` };
+    }
+
+    const rawSlug = typeof body.slug === 'string' ? body.slug.trim() : '';
+    const slug = rawSlug ? slugify(rawSlug) : '';
+
+    const description = typeof body.description === 'string' ? body.description.trim() : '';
+    if (description.length > MAX_DESC_LEN) {
+        return { error: `Description must be at most ${MAX_DESC_LEN} characters` };
     }
 
     const rawType = typeof body.type === 'string' ? body.type.trim().toLowerCase() : 'shop';
@@ -131,6 +197,8 @@ export function validateProductInput(body) {
     return {
         data: {
             name,
+            slug,
+            description,
             type: rawType,
             checkout_url: checkout.value,
             thumbnail_url: thumbUrl.value,
@@ -142,19 +210,28 @@ export function validateProductInput(body) {
     };
 }
 
+export function getProductSharePath(type, slugOrId) {
+    const section = type === 'freebie' ? 'freebies' : 'shop';
+    return `/hello/${section}/${encodeURIComponent(slugOrId)}`;
+}
+
 export function serializeProduct(row) {
     const hasUploadedThumb = Boolean(row.has_thumbnail_data);
     const version = encodeURIComponent(row.updated_at || '1');
     const image = hasUploadedThumb
         ? `/api/products/${encodeURIComponent(row.id)}/thumbnail?v=${version}`
         : row.thumbnail_url || '';
+    const slug = row.slug || row.id;
 
     return {
         id: row.id,
         product_id: row.id,
+        slug,
+        share_path: getProductSharePath(row.type, slug),
         type: row.type,
         name: row.name,
         title: row.name,
+        description: row.description || '',
         checkout_url: row.checkout_url || '',
         link: row.checkout_url || '',
         thumbnail_url: row.thumbnail_url || '',
@@ -183,8 +260,10 @@ export function decodeDataUrl(dataUrl) {
 
 export const SELECT_PRODUCT_COLUMNS = `
     id,
+    slug,
     type,
     name,
+    description,
     checkout_url,
     thumbnail_url,
     CASE WHEN thumbnail_data IS NOT NULL AND thumbnail_data != '' THEN 1 ELSE 0 END AS has_thumbnail_data,

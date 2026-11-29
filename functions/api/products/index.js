@@ -2,6 +2,7 @@ import { isAuthenticated } from '../../_shared/cms-auth.js';
 import {
     SELECT_PRODUCT_COLUMNS,
     ensureProductsTable,
+    generateUniqueSlug,
     getDb,
     json,
     serializeProduct,
@@ -74,19 +75,22 @@ export async function onRequestPost({ request, env }) {
     try {
         await ensureProductsTable(db);
         const id = crypto.randomUUID();
+        const slug = await generateUniqueSlug(db, data.slug || data.name);
         const now = new Date().toISOString();
 
         await db
             .prepare(
                 `INSERT INTO products (
-                    id, type, name, checkout_url, thumbnail_url, thumbnail_data,
+                    id, slug, type, name, description, checkout_url, thumbnail_url, thumbnail_data,
                     price, sale_price, sort_order, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             )
             .bind(
                 id,
+                slug,
                 data.type,
                 data.name,
+                data.description,
                 data.checkout_url,
                 data.thumbnail_url,
                 data.thumbnail_data ?? null,

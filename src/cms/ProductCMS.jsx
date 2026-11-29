@@ -14,6 +14,7 @@ import {
     RotateCcw,
     X,
     Check,
+    Copy,
     AlertCircle,
     Image as ImageIcon,
 } from 'lucide-react';
@@ -24,6 +25,8 @@ const MAX_DATA_URL_CHARS = 700_000;
 
 const EMPTY_FORM = {
     name: '',
+    slug: '',
+    description: '',
     type: 'shop',
     checkout_url: '',
     thumbnail_url: '',
@@ -119,6 +122,7 @@ const ProductCMS = () => {
     const [notice, setNotice] = useState('');
     const [confirmDeleteId, setConfirmDeleteId] = useState(null);
     const [deletingId, setDeletingId] = useState(null);
+    const [copiedId, setCopiedId] = useState(null);
 
     const fileInputRef = useRef(null);
 
@@ -238,6 +242,8 @@ const ProductCMS = () => {
         setEditingId(product.id);
         setForm({
             name: product.name || '',
+            slug: product.slug || '',
+            description: product.description || '',
             type: product.type || 'shop',
             checkout_url: product.checkout_url || '',
             thumbnail_url: product.thumbnail_url || '',
@@ -250,6 +256,23 @@ const ProductCMS = () => {
         setFormError('');
         setNotice('');
         window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const getShareUrl = (item) => {
+        const section = item.type === 'freebie' ? 'freebies' : 'shop';
+        const path = item.share_path || `/hello/${section}/${encodeURIComponent(item.slug || item.id)}`;
+        return `${window.location.origin}${path}`;
+    };
+
+    const copyShareLink = async (item) => {
+        const url = getShareUrl(item);
+        try {
+            await navigator.clipboard.writeText(url);
+            setCopiedId(item.id);
+            setTimeout(() => setCopiedId((curr) => (curr === item.id ? null : curr)), 2000);
+        } catch {
+            setNotice(`Share link: ${url}`);
+        }
     };
 
     const handleFileSelect = async (file) => {
@@ -296,6 +319,8 @@ const ProductCMS = () => {
 
         const payload = {
             name: form.name.trim(),
+            slug: form.slug.trim(),
+            description: form.description.trim(),
             type: form.type,
             checkout_url: form.checkout_url.trim(),
             thumbnail_url: thumbMode === 'url' ? form.thumbnail_url.trim() : '',
@@ -622,6 +647,51 @@ const ProductCMS = () => {
                                 onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                                 placeholder="e.g. Daily English Speaking Pack"
                                 className="w-full px-3 py-2 text-sm border border-slate-200 focus:border-[#880000] focus:outline-none bg-stone-50 focus:bg-white"
+                            />
+                        </div>
+
+                        {/* Custom URL Slug */}
+                        <div>
+                            <label
+                                htmlFor="product-slug"
+                                className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 mb-1.5"
+                            >
+                                Share URL Slug (Optional)
+                            </label>
+                            <div className="flex items-center border border-slate-200 focus-within:border-[#880000] bg-stone-50 focus-within:bg-white">
+                                <span className="pl-3 pr-1 text-xs text-slate-400 select-none shrink-0">
+                                    /hello/{form.type === 'freebie' ? 'freebies' : 'shop'}/
+                                </span>
+                                <input
+                                    id="product-slug"
+                                    type="text"
+                                    maxLength={80}
+                                    value={form.slug}
+                                    onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))}
+                                    placeholder="auto-generated-from-name"
+                                    className="w-full pr-3 py-2 text-sm bg-transparent focus:outline-none"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Description */}
+                        <div>
+                            <label
+                                htmlFor="product-description"
+                                className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 mb-1.5"
+                            >
+                                Description
+                            </label>
+                            <textarea
+                                id="product-description"
+                                rows={3}
+                                maxLength={2000}
+                                value={form.description}
+                                onChange={(e) =>
+                                    setForm((p) => ({ ...p, description: e.target.value }))
+                                }
+                                placeholder="Describe what is inside this product or freebie..."
+                                className="w-full px-3 py-2 text-sm border border-slate-200 focus:border-[#880000] focus:outline-none bg-stone-50 focus:bg-white resize-y"
                             />
                         </div>
 
@@ -967,18 +1037,50 @@ const ProductCMS = () => {
                                                 {item.name}
                                             </h3>
 
+                                            {/* Direct shareable page link */}
+                                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                                <a
+                                                    href={item.share_path || `/hello/${item.type === 'freebie' ? 'freebies' : 'shop'}/${encodeURIComponent(item.slug || item.id)}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-1 text-xs font-medium text-[#880000] hover:underline truncate max-w-full"
+                                                >
+                                                    <span className="truncate">
+                                                        {item.share_path || `/hello/${item.type === 'freebie' ? 'freebies' : 'shop'}/${item.slug || item.id}`}
+                                                    </span>
+                                                    <ExternalLink size={11} className="shrink-0" />
+                                                </a>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => copyShareLink(item)}
+                                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider border border-slate-200 text-slate-600 hover:border-slate-900 hover:text-slate-900"
+                                                >
+                                                    {copiedId === item.id ? (
+                                                        <>
+                                                            <Check size={10} className="text-emerald-600" />
+                                                            Copied
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <Copy size={10} />
+                                                            Copy Link
+                                                        </>
+                                                    )}
+                                                </button>
+                                            </div>
+
                                             {item.checkout_url ? (
                                                 <a
                                                     href={item.checkout_url}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-[#880000] truncate max-w-full"
+                                                    className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-700 truncate max-w-full mt-0.5"
                                                 >
-                                                    <span className="truncate">{item.checkout_url}</span>
-                                                    <ExternalLink size={11} className="shrink-0" />
+                                                    <span className="truncate">Download/Checkout: {item.checkout_url}</span>
+                                                    <ExternalLink size={10} className="shrink-0" />
                                                 </a>
                                             ) : (
-                                                <span className="text-[11px] uppercase tracking-wider text-slate-400">
+                                                <span className="text-[11px] uppercase tracking-wider text-slate-400 block mt-0.5">
                                                     Coming Soon (no checkout link)
                                                 </span>
                                             )}

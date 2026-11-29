@@ -1,11 +1,12 @@
 -- Digital products catalogue for /hello/shop, /hello/freebies, and /cms
--- Run once in Cloudflare D1 Console or via:
---   npx wrangler d1 execute myenglish --remote --file=schema.sql
+-- Existing databases are also auto-migrated by the API on first request.
 
 CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY,
+    slug TEXT NOT NULL DEFAULT '',
     type TEXT NOT NULL DEFAULT 'shop' CHECK (type IN ('shop', 'freebie')),
     name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
     checkout_url TEXT NOT NULL DEFAULT '',
     thumbnail_url TEXT NOT NULL DEFAULT '',
     thumbnail_data TEXT,
@@ -18,3 +19,6 @@ CREATE TABLE IF NOT EXISTS products (
 
 CREATE INDEX IF NOT EXISTS idx_products_type_order
     ON products(type, sort_order, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_products_slug
+    ON products(slug);

@@ -38,11 +38,19 @@ export async function fetchCatalogue(type) {
     }
 
     return raw.map((item) => {
+        const id = item.id ?? item.product_id ?? '';
+        const type = item.type ?? 'shop';
+        const slug = item.slug || id;
         const link = item.checkout_url ?? item.link ?? '';
+        const section = type === 'freebie' ? 'freebies' : 'shop';
         return {
-            product_id: item.id ?? item.product_id ?? '',
-            type: item.type ?? 'shop',
+            product_id: id,
+            id,
+            slug,
+            share_path: item.share_path || `/hello/${section}/${encodeURIComponent(slug)}`,
+            type,
             title: item.name ?? item.title ?? 'Untitled Product',
+            description: item.description ?? '',
             link,
             image: item.image ?? item.thumbnail_url ?? '',
             price: formatRupiah(item.price),

@@ -8,6 +8,7 @@ import {
 import {
     decodeDataUrl,
     serializeProduct,
+    slugify,
     validateProductInput,
 } from '../functions/_shared/products-db.js';
 import { formatRupiah } from '../src/api/fetchCatalogue.js';
@@ -27,16 +28,21 @@ test('cms-auth verifies passwords and signed session tokens', async () => {
 
 test('validateProductInput accepts valid payloads and normalizes lynk.id URLs', () => {
     const res = validateProductInput({
-        name: 'Speaking Guide',
-        type: 'shop',
-        checkout_url: 'lynk.id/azaynzxz/speaking-guide',
+        name: 'Anti Blank Sheet',
+        slug: 'Anti Blank Sheet!',
+        description: 'A quick cheat sheet for speaking without freezing.',
+        type: 'freebie',
+        checkout_url: 'lynk.id/azaynzxz/anti-blank-sheet',
         thumbnail_url: 'https://example.com/thumb.webp',
-        price: '49000',
+        price: '',
     });
     assert.equal(res.error, undefined);
-    assert.equal(res.data.name, 'Speaking Guide');
-    assert.equal(res.data.checkout_url, 'https://lynk.id/azaynzxz/speaking-guide');
+    assert.equal(res.data.name, 'Anti Blank Sheet');
+    assert.equal(res.data.slug, 'anti-blank-sheet');
+    assert.equal(res.data.description, 'A quick cheat sheet for speaking without freezing.');
+    assert.equal(res.data.checkout_url, 'https://lynk.id/azaynzxz/anti-blank-sheet');
     assert.equal(res.data.thumbnail_data, undefined);
+    assert.equal(slugify('  Hello, World!!  '), 'hello-world');
 });
 
 test('validateProductInput rejects missing name, XSS URLs, and invalid image data', () => {
@@ -55,8 +61,10 @@ test('serializeProduct and decodeDataUrl handle D1-stored thumbnails cleanly', (
 
     const row = serializeProduct({
         id: 'prod-1',
+        slug: 'vocab-deck',
         type: 'shop',
         name: 'Vocab Deck',
+        description: '500 core words',
         checkout_url: 'https://lynk.id/azaynzxz/vocab',
         thumbnail_url: '',
         has_thumbnail_data: 1,
@@ -65,6 +73,8 @@ test('serializeProduct and decodeDataUrl handle D1-stored thumbnails cleanly', (
         updated_at: '2026-11-29T00:00:00Z',
     });
     assert.equal(row.image, '/api/products/prod-1/thumbnail?v=2026-11-29T00%3A00%3A00Z');
+    assert.equal(row.share_path, '/hello/shop/vocab-deck');
+    assert.equal(row.description, '500 core words');
     assert.equal(row.title, 'Vocab Deck');
     assert.equal(row.link, 'https://lynk.id/azaynzxz/vocab');
 });

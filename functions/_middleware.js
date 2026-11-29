@@ -1,6 +1,7 @@
 // Root middleware for Cloudflare Pages
-// Fixes canonical URLs and SEO meta tags across all core static pages (/about, /poem, /roulette, etc.)
-// Prevents all sub-pages from falling back to homepage canonical and title tags.
+// Fixes canonical URLs and SEO/OG meta tags across static pages and shared /hello item links.
+
+import { SELECT_PRODUCT_COLUMNS, ensureProductsTable, getDb, serializeProduct } from './_shared/products-db.js';
 
 const routeMetadata = {
     '/about': {
@@ -41,8 +42,58 @@ const routeMetadata = {
     }
 };
 
+function escapeAttr(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+async function resolveProductMeta(cleanPath, env) {
+    const match = cleanPath.match(/^\/hello\/(shop|freebies)\/([^/]+)$/);
+    if (!match) return null;
+
+    const db = getDb(env);
+    if (!db) return null;
+
+    const [, section, rawSlug] = match;
+    const key = decodeURIComponent(rawSlug);
+
+    try {
+        await ensureProductsTable(db);
+        const row = await db
+            .prepare(`SELECT ${SELECT_PRODUCT_COLUMNS} FROM products WHERE slug = ? OR id = ? LIMIT 1`)
+            .bind(key, key)
+            .first();
+        if (!row) return null;
+
+        const product = serializeProduct(row);
+        const suffix = section === 'freebies' ? 'Free Resource | Mr. Zayn' : 'Shop | Mr. Zayn';
+        const desc =
+            product.description ||
+            (section === 'freebies'
+                ? `Download ${product.name} for free from Mr. Zayn.`
+                : `Check out ${product.name} from Mr. Zayn.`);
+        const image = product.image
+            ? product.image.startsWith('http')
+                ? product.image
+                : `https://myenglish.my.id${product.image}`
+            : null;
+
+        return {
+            title: `${product.name} | ${suffix}`,
+            description: desc.slice(0, 200),
+            image,
+        };
+    } catch (err) {
+        console.error('[middleware product meta]', err);
+        return null;
+    }
+}
+
 export async function onRequest(context) {
-    const { request } = context;
+    const { request, env } = context;
     const url = new URL(request.url);
     const pathname = url.pathname;
 
@@ -66,28 +117,35 @@ export async function onRequest(context) {
     const cleanPath = pathname.replace(/\/+$/, '') || '/';
     const canonicalUrl = cleanPath === '/' ? 'https://myenglish.my.id/' : `https://myenglish.my.id${cleanPath}`;
 
-    const meta = routeMetadata[cleanPath];
+    const meta = routeMetadata[cleanPath] || (await resolveProductMeta(cleanPath, env));
     let html = await response.text();
 
     // Set correct canonical URL for this page
-    html = html.replace(/(<link\s+rel=["']canonical["']\s+href=["'])[^"']*(["'])/, `$1${canonicalUrl}$2`);
+    html = html.replace(/(<link\s+rel=["']canonical["']\s+href=["'])[^"']*(["'])/, `$1${escapeAttr(canonicalUrl)}$2`);
 
     if (meta) {
-        html = html.replace(/<title>[^<]*<\/title>/, `<title>${meta.title}</title>`);
-        html = html.replace(/(<meta\s+name=["']title["']\s+content=["'])[^"']*(["'])/, `$1${meta.title}$2`);
-        html = html.replace(/(<meta\s+name=["']description["']\s+content=["'])[^"']*(["'])/, `$1${meta.description}$2`);
-        html = html.replace(/(<meta[\s\S]*?property=["']og:title["'][\s\S]*?content=["'])[^"']*(["'])/, `$1${meta.title}$2`);
-        html = html.replace(/(<meta[\s\S]*?property=["']og:description["'][\s\S]*?content=["'])[^"']*(["'])/, `$1${meta.description}$2`);
-        html = html.replace(/(<meta[\s\S]*?property=["']og:url["'][\s\S]*?content=["'])[^"']*(["'])/, `$1${canonicalUrl}$2`);
-        html = html.replace(/(<meta\s+name=["']twitter:title["']\s+content=["'])[^"']*(["'])/, `$1${meta.title}$2`);
-        html = html.replace(/(<meta\s+name=["']twitter:description["']\s+content=["'])[^"']*(["'])/, `$1${meta.description}$2`);
+        const title = escapeAttr(meta.title);
+        const desc = escapeAttr(meta.description);
+        html = html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+        html = html.replace(/(<meta\s+name=["']title["']\s+content=["'])[^"']*(["'])/, `$1${title}$2`);
+        html = html.replace(/(<meta\s+name=["']description["']\s+content=["'])[^"']*(["'])/, `$1${desc}$2`);
+        html = html.replace(/(<meta[\s\S]*?property=["']og:title["'][\s\S]*?content=["'])[^"']*(["'])/, `$1${title}$2`);
+        html = html.replace(/(<meta[\s\S]*?property=["']og:description["'][\s\S]*?content=["'])[^"']*(["'])/, `$1${desc}$2`);
+        html = html.replace(/(<meta[\s\S]*?property=["']og:url["'][\s\S]*?content=["'])[^"']*(["'])/, `$1${escapeAttr(canonicalUrl)}$2`);
+        html = html.replace(/(<meta\s+name=["']twitter:title["']\s+content=["'])[^"']*(["'])/, `$1${title}$2`);
+        html = html.replace(/(<meta\s+name=["']twitter:description["']\s+content=["'])[^"']*(["'])/, `$1${desc}$2`);
+        if (meta.image) {
+            const img = escapeAttr(meta.image);
+            html = html.replace(/(<meta[\s\S]*?property=["']og:image["'][\s\S]*?content=["'])[^"']*(["'])/, `$1${img}$2`);
+            html = html.replace(/(<meta\s+name=["']twitter:image["']\s+content=["'])[^"']*(["'])/, `$1${img}$2`);
+        }
     }
 
     return new Response(html, {
         status: response.status,
         headers: {
             'content-type': 'text/html;charset=UTF-8',
-            'cache-control': 'public, max-age=3600',
+            'cache-control': 'public, max-age=300',
         },
     });
 }

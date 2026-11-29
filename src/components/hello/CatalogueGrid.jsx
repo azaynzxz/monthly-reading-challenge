@@ -15,7 +15,7 @@ const SkeletonCard = () => (
     </div>
 );
 
-const CatalogueGrid = ({ items = [], loading = false, onComingSoon }) => {
+const CatalogueGrid = ({ items = [], loading = false, onSelect, onComingSoon }) => {
     const { t } = useHelloLang();
 
     if (loading) {
@@ -49,6 +49,7 @@ const CatalogueGrid = ({ items = [], loading = false, onComingSoon }) => {
                 <ProductCard
                     key={item.product_id}
                     item={item}
+                    onSelect={onSelect}
                     onComingSoon={onComingSoon}
                 />
             ))}

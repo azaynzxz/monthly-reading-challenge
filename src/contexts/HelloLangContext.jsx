@@ -28,13 +28,21 @@ const strings = {
         freebiesHeroDesc: 'Download free worksheets, vocabulary packs, and learning materials. No sign-up required.',
         failedToLoadFreebies: 'Failed to load free resources. Please try again.',
 
-        // ProductCard
+        // ProductCard & ProductDetailModal
         free: 'Free',
         comingSoon: 'Coming Soon',
         buyNow: 'Buy Now',
         getFree: 'Get Free',
         download: 'Download',
         notifyMe: 'Notify Me',
+        viewDetails: 'View Details',
+        description: 'Description',
+        noDescription: 'Click the button below to access this resource.',
+        share: 'Share',
+        copyLink: 'Copy Link',
+        linkCopied: 'Copied',
+        copyLinkPrompt: 'Copy share link:',
+        close: 'Close',
 
         // ComingSoonModal
         modalSectionLabel: 'Coming Soon',
@@ -70,13 +78,21 @@ const strings = {
         freebiesHeroDesc: 'Unduh lembar kerja, paket kosakata, dan materi pembelajaran secara gratis. Tanpa daftar.',
         failedToLoadFreebies: 'Gagal memuat sumber daya gratis. Silakan coba lagi.',
 
-        // ProductCard
+        // ProductCard & ProductDetailModal
         free: 'Gratis',
         comingSoon: 'Segera Hadir',
         buyNow: 'Beli Sekarang',
         getFree: 'Dapatkan Gratis',
         download: 'Unduh',
         notifyMe: 'Beritahu Saya',
+        viewDetails: 'Lihat Detail',
+        description: 'Deskripsi',
+        noDescription: 'Klik tombol di bawah untuk mengakses materi ini.',
+        share: 'Bagikan',
+        copyLink: 'Salin Link',
+        linkCopied: 'Tersalin',
+        copyLinkPrompt: 'Salin tautan:',
+        close: 'Tutup',
 
         // ComingSoonModal
         modalSectionLabel: 'Segera Hadir',
